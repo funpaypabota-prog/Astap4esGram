@@ -28,6 +28,7 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
+
           p = Path("Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
           s = p.read_text()
           s = s.replace("APP_ID = 0", "APP_ID = " + os.environ["API_ID"])
@@ -54,15 +55,68 @@ jobs:
               }
 
               public static void setVisualPremiumEnabled(Context context, boolean enabled) {
-                  prefs(context).edit()
-                      .putBoolean("visual_premium", enabled)
-                      .apply();
+                  prefs(context).edit().putBoolean("visual_premium", enabled).apply();
               }
 
               private static SharedPreferences prefs(Context context) {
                   return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
               }
           }
+          EOF
+
+      - name: Create Astap4esGram themes
+        run: |
+          mkdir -p Telegram-source/Astap4esGram-Themes
+
+          cat > Telegram-source/Astap4esGram-Themes/Astap-Black.attheme <<'EOF'
+          name=Astap Black
+          windowBackgroundWhite=#101014
+          windowBackgroundGray=#08080B
+          windowBackgroundWhiteBlackText=#FFFFFF
+          windowBackgroundWhiteGrayText=#AAAAAA
+          actionBarDefault=#101014
+          actionBarDefaultIcon=#FFFFFF
+          actionBarDefaultTitle=#FFFFFF
+          chat_messagePanelBackground=#181820
+          chat_inBubble=#24242D
+          chat_outBubble=#493078
+          chat_messageTextIn=#FFFFFF
+          chat_messageTextOut=#FFFFFF
+          chat_wallpaper=#08080B
+          EOF
+
+          cat > Telegram-source/Astap4esGram-Themes/Astap-Purple.attheme <<'EOF'
+          name=Astap Purple
+          windowBackgroundWhite=#171020
+          windowBackgroundGray=#100B18
+          windowBackgroundWhiteBlackText=#FFFFFF
+          windowBackgroundWhiteGrayText=#BBAFC9
+          actionBarDefault=#28163D
+          actionBarDefaultIcon=#FFFFFF
+          actionBarDefaultTitle=#FFFFFF
+          chat_messagePanelBackground=#21152E
+          chat_inBubble=#352442
+          chat_outBubble=#7540A8
+          chat_messageTextIn=#FFFFFF
+          chat_messageTextOut=#FFFFFF
+          chat_wallpaper=#100B18
+          EOF
+
+          cat > Telegram-source/Astap4esGram-Themes/Astap-White.attheme <<'EOF'
+          name=Astap White
+          windowBackgroundWhite=#FFFFFF
+          windowBackgroundGray=#F1F1F5
+          windowBackgroundWhiteBlackText=#171717
+          windowBackgroundWhiteGrayText=#777777
+          actionBarDefault=#FFFFFF
+          actionBarDefaultIcon=#493078
+          actionBarDefaultTitle=#171717
+          chat_messagePanelBackground=#F4F4F7
+          chat_inBubble=#EEEEF2
+          chat_outBubble=#DCCBFA
+          chat_messageTextIn=#171717
+          chat_messageTextOut=#171717
+          chat_wallpaper=#FFFFFF
           EOF
 
       - name: Build Docker image
@@ -76,10 +130,12 @@ jobs:
           find Telegram-source -name "*.apk" -type f
           test -n "$(find Telegram-source -name '*.apk' -type f)"
 
-      - name: Upload APK files
+      - name: Upload APK and themes
         uses: actions/upload-artifact@v4
         with:
           name: Astap4esGram-APK
-          path: Telegram-source/**/build/outputs/apk/**/*.apk
+          path: |
+            Telegram-source/**/build/outputs/apk/**/*.apk
+            Telegram-source/Astap4esGram-Themes/*.attheme
           if-no-files-found: error
           retention-days: 7
