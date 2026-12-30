@@ -62,6 +62,29 @@ jobs:
           print("API credentials configured")
           PY
 
+      - name: Apply Astap4esGram name
+        working-directory: Telegram-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("TMessagesProj/src/main/res/values/strings.xml")
+          s = p.read_text()
+          s, count = re.subn(
+              r'(<string name="AppName">).*?(</string>)',
+              r'\1Astap4esGram\2',
+              s,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit("Could not change application name")
+
+          p.write_text(s)
+          print("Astap4esGram name applied")
+          PY
+
       - name: Build Docker image
         working-directory: Telegram-source
         run: docker build --progress=plain -t astap4esgram .
