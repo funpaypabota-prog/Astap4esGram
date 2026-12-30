@@ -18,7 +18,10 @@ jobs:
 
       - name: Download Telegram source
         run: |
-          git clone --recursive --depth 1 https://github.com/DrKLO/Telegram.git Telegram-source
+          git clone --recursive --depth 1 https://github.com/DrKLO/Telegram.git Telegram-source-upstream
+          mkdir -p Telegram-source
+          cp -a Telegram-source-upstream/. Telegram-source/
+          rm -rf Telegram-source-upstream
 
       - name: Configure API credentials
         env:
@@ -35,34 +38,6 @@ jobs:
           s = s.replace('APP_HASH = ""', 'APP_HASH = "' + os.environ["API_HASH"] + '"')
           p.write_text(s)
           PY
-
-      - name: Add Astap4esGram module
-        run: |
-          mkdir -p Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger
-          cat > Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger/Astap4esGram.java <<'EOF'
-          package org.telegram.messenger;
-
-          import android.content.Context;
-          import android.content.SharedPreferences;
-
-          public final class Astap4esGram {
-              private static final String PREFS = "astap4esgram_settings";
-
-              private Astap4esGram() {}
-
-              public static boolean isVisualPremiumEnabled(Context context) {
-                  return prefs(context).getBoolean("visual_premium", false);
-              }
-
-              public static void setVisualPremiumEnabled(Context context, boolean enabled) {
-                  prefs(context).edit().putBoolean("visual_premium", enabled).apply();
-              }
-
-              private static SharedPreferences prefs(Context context) {
-                  return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-              }
-          }
-          EOF
 
       - name: Create Astap4esGram themes
         run: |
@@ -117,6 +92,40 @@ jobs:
           chat_messageTextIn=#171717
           chat_messageTextOut=#171717
           chat_wallpaper=#FFFFFF
+          EOF
+
+          cat > Telegram-source/Astap4esGram-Themes/Astap-Monochrome.attheme <<'EOF'
+          name=Astap Monochrome
+          windowBackgroundWhite=#171717
+          windowBackgroundGray=#080808
+          windowBackgroundWhiteBlackText=#FFFFFF
+          windowBackgroundWhiteGrayText=#AAAAAA
+          actionBarDefault=#080808
+          actionBarDefaultIcon=#FFFFFF
+          actionBarDefaultTitle=#FFFFFF
+          chat_messagePanelBackground=#202020
+          chat_inBubble=#303030
+          chat_outBubble=#555555
+          chat_messageTextIn=#FFFFFF
+          chat_messageTextOut=#FFFFFF
+          chat_wallpaper=#080808
+          EOF
+
+          cat > Telegram-source/Astap4esGram-Themes/Astap-Winter.attheme <<'EOF'
+          name=Astap Winter
+          windowBackgroundWhite=#080F1C
+          windowBackgroundGray=#050A12
+          windowBackgroundWhiteBlackText=#FFFFFF
+          windowBackgroundWhiteGrayText=#B8CBE0
+          actionBarDefault=#102B50
+          actionBarDefaultIcon=#FFFFFF
+          actionBarDefaultTitle=#FFFFFF
+          chat_messagePanelBackground=#0D1D32
+          chat_inBubble=#172B43
+          chat_outBubble=#1766B1
+          chat_messageTextIn=#FFFFFF
+          chat_messageTextOut=#FFFFFF
+          chat_wallpaper=#050A12
           EOF
 
       - name: Build Docker image
