@@ -1,5 +1,4 @@
 
-
 name: Astap4esGram Android Build
 
 on:
@@ -27,38 +26,35 @@ jobs:
           python3 - <<'PY'
           import os
           import re
+          import json
           from pathlib import Path
 
-          api_id = int(os.environ["API_ID"])
+          api_id = os.environ["API_ID"]
           api_hash = os.environ["API_HASH"]
 
-          if not api_hash:
-              raise SystemExit("API_HASH secret is empty")
+          if not api_id or not api_hash:
+              raise SystemExit("API secrets are missing")
 
-          path = Path(
-              "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
-          )
-
+          path = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
           source = path.read_text()
 
-          source, count_id = re.subn(
+          source, n1 = re.subn(
               r'public static int APP_ID = \d+;',
-              f'public static int APP_ID = {api_id};',
+              f'public static int APP_ID = {int(api_id)};',
               source
           )
 
-          source, count_hash = re.subn(
+          source, n2 = re.subn(
               r'public static String APP_HASH = "[^"]*";',
-              f'public static String APP_HASH = "{api_hash}";',
+              'public static String APP_HASH = ' + json.dumps(api_hash) + ';',
               source
           )
 
-          if count_id != 1 or count_hash != 1:
-              raise SystemExit("Could not update BuildVars.java")
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("BuildVars configuration failed")
 
           path.write_text(source)
           print("API credentials configured")
-
           PY
 
       - name: Build Docker image
@@ -69,9 +65,7 @@ jobs:
       - name: Build Android application
         working-directory: Telegram-source
         run: |
-          docker run --rm \
-            -v "$PWD":/home/source \
-            astap4esgram
+          docker run --rm -v "$PWD":/home/source astap4esgram
 
       - name: Upload APK files
         uses: actions/upload-artifact@v4
@@ -79,3 +73,4 @@ jobs:
           name: Astap4esGram-APK
           path: Telegram-source/TMessagesProj/build/outputs/apk/**/*.apk
           if-no-files-found: error
+          retention-days: 7
