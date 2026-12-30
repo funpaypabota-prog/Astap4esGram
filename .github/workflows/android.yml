@@ -1,4 +1,3 @@
-
 name: Astap4esGram Android Build
 
 on:
@@ -59,13 +58,11 @@ jobs:
 
       - name: Build Docker image
         working-directory: Telegram-source
-        run: |
-          docker build -t astap4esgram .
+        run: docker build -t astap4esgram .
 
       - name: Build Android application
         working-directory: Telegram-source
-        run: |
-          docker run --rm -v "$PWD":/home/source astap4esgram
+        run: docker run --rm -v "$PWD":/home/source astap4esgram
 
       - name: Upload APK files
         uses: actions/upload-artifact@v4
