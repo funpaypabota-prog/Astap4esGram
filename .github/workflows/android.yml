@@ -31,7 +31,6 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
-
           p = Path("Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
           s = p.read_text()
           s = s.replace("APP_ID = 0", "APP_ID = " + os.environ["API_ID"])
@@ -39,30 +38,54 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Rename app to Astap4esGram
+      - name: Add Astap4esGram settings menu
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
-          root = Path("Telegram-source/TMessagesProj/src/main/res")
-          changed = 0
+          p = Path("Telegram-source/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java")
+          s = p.read_text(encoding="utf-8")
 
-          for p in root.glob("values*/strings.xml"):
-              s = p.read_text(encoding="utf-8")
-              new = re.sub(
-                  r'(<string name="AppName"[^>]*>).*?(</string>)',
-                  r'\1Astap4esGram\2',
-                  s,
-                  count=1
-              )
-              if new != s:
-                  p.write_text(new, encoding="utf-8")
-                  changed += 1
+          row_anchor = '        items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));'
 
-          if changed == 0:
-              raise SystemExit("ERROR: AppName not found")
-          print("Astap4esGram name applied")
+          row_code = '''
+                  items.add(SettingCell.Factory.of(30, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, "Astap4esGram", "Темы и оформление"));
+          '''
+
+          if s.count(row_anchor) != 1:
+              raise SystemExit("Cannot find Astap settings menu insertion point")
+
+          s = s.replace(row_anchor, row_anchor + "\n" + row_code, 1)
+
+          click_anchor = '        switch (item.id) {\n'
+          click_code = '''            case 30: {
+                  android.content.SharedPreferences prefs = org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("astap4esgram_settings", 0);
+                  String[] names = {"Astap Black", "Astap Purple", "Astap White", "Astap Monochrome", "Astap Winter"};
+                  String[] values = {"Black", "Purple", "White", "Monochrome", "Winter"};
+                  String current = prefs.getString("theme", "Black");
+                  int selected = 0;
+                  for (int i = 0; i < values.length; i++) {
+                      if (values[i].equals(current)) selected = i;
+                  }
+                  new AlertDialog.Builder(getParentActivity())
+                      .setTitle("Astap4esGram — Темы")
+                      .setSingleChoiceItems(names, selected, (dialog, which) -> {
+                          prefs.edit().putString("theme", values[which]).apply();
+                          dialog.dismiss();
+                          listView.adapter.update(true);
+                      })
+                      .setNegativeButton("Закрыть", null)
+                      .show();
+                  break;
+              }
+          '''
+
+          if s.count(click_anchor) != 1:
+              raise SystemExit("Cannot find Astap settings click insertion point")
+
+          s = s.replace(click_anchor, click_anchor + click_code, 1)
+          p.write_text(s, encoding="utf-8")
+          print("Astap4esGram menu patch applied")
           PY
 
       - name: Create Astap4esGram themes
