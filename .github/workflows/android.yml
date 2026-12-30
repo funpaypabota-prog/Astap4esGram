@@ -18,92 +18,68 @@ jobs:
 
       - name: Download Telegram source
         run: |
-          git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram-source
-          cd Telegram-source
-          echo "Telegram source downloaded"
-          git rev-parse --short HEAD
-          test -f Dockerfile
-          test -f TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          git clone --recursive --depth 1 https://github.com/DrKLO/Telegram.git Telegram-source
 
       - name: Configure API credentials
-        working-directory: Telegram-source
         env:
           API_ID: ${{ secrets.TELEGRAM_API_ID }}
           API_HASH: ${{ secrets.API_HASH }}
         run: |
           python3 - <<'PY'
-          import os, re, json
+          import os
           from pathlib import Path
-
-          api_id = os.environ["API_ID"]
-          api_hash = os.environ["API_HASH"]
-
-          if not api_id or not api_hash:
-              raise SystemExit("API secrets are missing")
-
-          p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
+          p = Path("Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
           s = p.read_text()
-
-          s, a = re.subn(
-              r'public static int APP_ID = \d+;',
-              f'public static int APP_ID = {int(api_id)};',
-              s
-          )
-          s, b = re.subn(
-              r'public static String APP_HASH = "[^"]*";',
-              'public static String APP_HASH = ' + json.dumps(api_hash) + ';',
-              s
-          )
-
-          if a != 1 or b != 1:
-              raise SystemExit("Could not configure API credentials")
-
+          s = s.replace("APP_ID = 0", "APP_ID = " + os.environ["API_ID"])
+          s = s.replace('APP_HASH = ""', 'APP_HASH = "' + os.environ["API_HASH"] + '"')
           p.write_text(s)
-          print("API credentials configured")
           PY
 
-      - name: Apply Astap4esGram name
-        working-directory: Telegram-source
+      - name: Add Astap4esGram module
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
+          mkdir -p Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger
+          cat > Telegram-source/TMessagesProj/src/main/java/org/telegram/messenger/Astap4esGram.java <<'EOF'
+          package org.telegram.messenger;
 
-          p = Path("TMessagesProj/src/main/res/values/strings.xml")
-          s = p.read_text()
-          s, count = re.subn(
-              r'(<string name="AppName">).*?(</string>)',
-              r'\1Astap4esGram\2',
-              s,
-              count=1
-          )
+          import android.content.Context;
+          import android.content.SharedPreferences;
 
-          if count != 1:
-              raise SystemExit("Could not change application name")
+          public final class Astap4esGram {
+              private static final String PREFS = "astap4esgram_settings";
 
-          p.write_text(s)
-          print("Astap4esGram name applied")
-          PY
+              private Astap4esGram() {}
+
+              public static boolean isVisualPremiumEnabled(Context context) {
+                  return prefs(context).getBoolean("visual_premium", false);
+              }
+
+              public static void setVisualPremiumEnabled(Context context, boolean enabled) {
+                  prefs(context).edit()
+                      .putBoolean("visual_premium", enabled)
+                      .apply();
+              }
+
+              private static SharedPreferences prefs(Context context) {
+                  return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+              }
+          }
+          EOF
 
       - name: Build Docker image
-        working-directory: Telegram-source
-        run: docker build --progress=plain -t astap4esgram .
+        run: docker build --progress=plain -t astap4esgram Telegram-source
 
       - name: Build Android application
-        working-directory: Telegram-source
-        run: |
-          docker run --rm -v "$PWD":/home/source astap4esgram
+        run: docker run --rm -v "$PWD/Telegram-source":/home/source astap4esgram
 
       - name: Find generated APK files
-        working-directory: Telegram-source
         run: |
-          find TMessagesProj/build/outputs/apk -type f -name "*.apk" -print
-          test -n "$(find TMessagesProj/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          find Telegram-source -name "*.apk" -type f
+          test -n "$(find Telegram-source -name '*.apk' -type f)"
 
       - name: Upload APK files
         uses: actions/upload-artifact@v4
         with:
           name: Astap4esGram-APK
-          path: Telegram-source/TMessagesProj/build/outputs/apk/**/*.apk
+          path: Telegram-source/**/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7
