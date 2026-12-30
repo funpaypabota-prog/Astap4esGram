@@ -7,17 +7,49 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Download Telegram source
         run: |
-          git clone --recursive --depth 1 https://github.com/DrKLO/Telegram.git Telegram-source
+          git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram-source
 
-      - name: Build Telegram APK
+      - name: Configure API credentials
+        working-directory: Telegram-source
+        env:
+          API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
         run: |
-          cd Telegram-source
+          python3 - <<'PY'
+          import os, re, json
+          from pathlib import Path
+
+          p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
+          s = p.read_text()
+
+          s, n1 = re.subn(
+              r'public static int APP_ID = \d+;',
+              'public static int APP_ID = ' + os.environ["API_ID"] + ';',
+              s
+          )
+          s, n2 = re.subn(
+              r'public static String APP_HASH = "[^"]*";',
+              'public static String APP_HASH = ' + json.dumps(os.environ["API_HASH"]) + ';',
+              s
+          )
+
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Could not configure API credentials")
+
+          p.write_text(s)
+          print("API credentials configured")
+          PY
+
+      - name: Build APK with official Dockerfile
+        working-directory: Telegram-source
+        run: |
           docker build -t astap4esgram .
           docker run --rm -v "$PWD":/home/source astap4esgram
 
@@ -25,4 +57,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Astap4esGram-APK
-          path: Telegram-source/TMessagesProj/build/outputs/apk/**/*.apk
+          path: Telegram-source/TMessagesProj/build/outputs/apk/afat/**/*.apk
+          if-no-files-found: error
