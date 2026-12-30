@@ -39,6 +39,32 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Rename app to Astap4esGram
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("Telegram-source/TMessagesProj/src/main/res")
+          changed = 0
+
+          for p in root.glob("values*/strings.xml"):
+              s = p.read_text(encoding="utf-8")
+              new = re.sub(
+                  r'(<string name="AppName"[^>]*>).*?(</string>)',
+                  r'\1Astap4esGram\2',
+                  s,
+                  count=1
+              )
+              if new != s:
+                  p.write_text(new, encoding="utf-8")
+                  changed += 1
+
+          if changed == 0:
+              raise SystemExit("ERROR: AppName not found")
+          print("Astap4esGram name applied")
+          PY
+
       - name: Create Astap4esGram themes
         run: |
           mkdir -p Telegram-source/Astap4esGram-Themes
