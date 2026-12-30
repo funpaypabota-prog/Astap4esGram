@@ -1,4 +1,5 @@
 
+
 name: Astap4esGram Android Build
 
 on:
@@ -7,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
 
     steps:
       - name: Checkout
@@ -23,39 +25,57 @@ jobs:
           API_HASH: ${{ secrets.API_HASH }}
         run: |
           python3 - <<'PY'
-          import os, re, json
+          import os
+          import re
           from pathlib import Path
 
-          p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
-          s = p.read_text()
+          api_id = int(os.environ["API_ID"])
+          api_hash = os.environ["API_HASH"]
 
-          s, n1 = re.subn(
+          if not api_hash:
+              raise SystemExit("API_HASH secret is empty")
+
+          path = Path(
+              "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          )
+
+          source = path.read_text()
+
+          source, count_id = re.subn(
               r'public static int APP_ID = \d+;',
-              'public static int APP_ID = ' + os.environ["API_ID"] + ';',
-              s
+              f'public static int APP_ID = {api_id};',
+              source
           )
-          s, n2 = re.subn(
+
+          source, count_hash = re.subn(
               r'public static String APP_HASH = "[^"]*";',
-              'public static String APP_HASH = ' + json.dumps(os.environ["API_HASH"]) + ';',
-              s
+              f'public static String APP_HASH = "{api_hash}";',
+              source
           )
 
-          if n1 != 1 or n2 != 1:
-              raise SystemExit("Could not configure API credentials")
+          if count_id != 1 or count_hash != 1:
+              raise SystemExit("Could not update BuildVars.java")
 
-          p.write_text(s)
+          path.write_text(source)
           print("API credentials configured")
+
           PY
 
-      - name: Build APK with official Dockerfile
+      - name: Build Docker image
         working-directory: Telegram-source
         run: |
           docker build -t astap4esgram .
-          docker run --rm -v "$PWD":/home/source astap4esgram
 
-      - name: Upload APK
+      - name: Build Android application
+        working-directory: Telegram-source
+        run: |
+          docker run --rm \
+            -v "$PWD":/home/source \
+            astap4esgram
+
+      - name: Upload APK files
         uses: actions/upload-artifact@v4
         with:
           name: Astap4esGram-APK
-          path: Telegram-source/TMessagesProj/build/outputs/apk/afat/**/*.apk
+          path: Telegram-source/TMessagesProj/build/outputs/apk/**/*.apk
           if-no-files-found: error
