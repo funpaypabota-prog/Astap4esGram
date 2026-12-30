@@ -5,20 +5,20 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Astap4esGram
         uses: actions/checkout@v4
 
-      - name: Prepare Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Check project
+      - name: Download Telegram Android
         run: |
-          echo "Astap4esGram build environment ready"
-          echo "Telegram Android source code will be added next."
+          curl -L https://github.com/DrKLO/Telegram/archive/refs/heads/master.zip -o telegram.zip
+          unzip -q telegram.zip
+          mv Telegram-master Telegram-source
+
+      - name: Check source files
+        run: |
+          ls Telegram-source
+          echo "Telegram source downloaded successfully"
